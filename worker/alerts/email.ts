@@ -51,18 +51,17 @@ export type SendResult = 'sent' | 'rejected' | 'stop';
 
 /** 'rejected' = this email is bad, try the others. 'stop' = the email service is refusing us, try again next run. */
 export async function sendEmail(env: Env, mail: Email): Promise<SendResult> {
-  const body = JSON.stringify({
-    from: env.ALERT_FROM_EMAIL,
-    to: mail.to,
-    subject: mail.subject,
-    html: toHtml(mail),
-    text: toText(mail),
-  });
+  const html = toHtml(mail);
+  const text = toText(mail);
+  // One copy each, so admins don't see each other's email addresses
+  const body = JSON.stringify(
+    mail.to.map((to) => ({ from: env.ALERT_FROM_EMAIL, to: [to], subject: mail.subject, html, text }))
+  );
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   const key = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 
   try {
-    const res = await fetch('https://api.resend.com/emails', {
+    const res = await fetch('https://api.resend.com/emails/batch', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.RESEND_API_KEY}`,
