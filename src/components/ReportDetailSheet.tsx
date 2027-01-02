@@ -4,7 +4,6 @@ import {
   Camera,
   CheckCircle2,
   ExternalLink,
-  Map as MapIcon,
   MapPin,
   Navigation,
   Share2,
@@ -31,7 +30,6 @@ export const ReportDetailSheet: React.FC<ReportDetailSheetProps> = ({
   report,
   lang,
   onBack,
-  onShowMap,
   onUpvote,
   onVotePoll,
 }) => {
@@ -60,7 +58,7 @@ export const ReportDetailSheet: React.FC<ReportDetailSheetProps> = ({
   const hasPhotos = (report.photos?.length ?? 0) > 0;
 
   return (
-    <div className="flex flex-col h-full animate-sheet-in">
+    <div className="flex flex-col h-full">
       <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 md:py-2.5 bg-gradient-to-br from-[#C81E28] via-[#B41922] to-[#8F121B] text-white md:bg-none md:bg-white md:text-[#15171A] md:border-b md:border-[#15171A]/10">
         <button
           type="button"
@@ -73,23 +71,13 @@ export const ReportDetailSheet: React.FC<ReportDetailSheetProps> = ({
           <span>{t(lang, 'back')}</span>
         </button>
         <div className="flex items-center gap-2">
-          {onShowMap && (
-            <button
-              type="button"
-              onClick={onShowMap}
-              className="md:hidden press inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 border border-white/25 text-white text-[12px] font-semibold cursor-pointer"
-            >
-              <MapIcon className="w-3.5 h-3.5" />
-              <span>{t(lang, 'viewMap')}</span>
-            </button>
-          )}
           <span className="font-mono text-[12.5px] font-semibold text-white bg-white/15 border border-white/20 md:text-[#5F5C55] md:bg-[#F0EEE8] md:border-0 px-2.5 py-1 rounded-full">
             {report.ref_code}
           </span>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto sheet-scroll p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+      <div className="flex-1 overflow-y-auto sheet-scroll p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-5 space-y-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span

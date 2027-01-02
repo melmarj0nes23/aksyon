@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, FileText, Globe, List, Map as MapIcon, MapPin, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, Globe, MapPin, Menu, Plus, Search, X } from 'lucide-react';
 import type { CategoryId, CivicReport, Lang, Lgu, PollVote } from './lib/types';
 import { CATEGORIES, getCategoryLabel } from './lib/categories';
 import { LANG_NAMES, nextLang, t } from './lib/i18n';
@@ -8,40 +8,23 @@ import { findNearestLgu, SEED_LGUS } from './lib/seedData';
 import { reverseGeocodeCoords } from './lib/geocode';
 import { getSavedReportRefs } from './lib/deviceToken';
 import { MapCanvas } from './components/MapCanvas';
-import { TopBar } from './components/TopBar';
 import { SummaryCard } from './components/SummaryCard';
 import { ReportList } from './components/ReportList';
 import { ReportDetailSheet } from './components/ReportDetailSheet';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
-import type { InfoPageId, MenuActionId } from './components/BrandMenuModal';
+import { BrandMenuModal, type InfoPageId, type MenuActionId } from './components/BrandMenuModal';
+import { ReportWizardModal } from './components/ReportWizardModal';
+import { LguPickerModal } from './components/LguPickerModal';
+import { MyReportsModal } from './components/MyReportsModal';
+import { InfoPageModal } from './components/InfoPageModal';
+import { StatsModal } from './components/StatsModal';
+import { ClaimLguModal } from './components/ClaimLguModal';
+import { ContactUsModal } from './components/ContactUsModal';
 import { GrabMobileHome } from './components/GrabMobileHome';
+import { MobileBottomBar } from './components/MobileBottomBar';
 
-const ReportWizardModal = React.lazy(() =>
-  import('./components/ReportWizardModal').then((m) => ({ default: m.ReportWizardModal }))
-);
-const LguPickerModal = React.lazy(() =>
-  import('./components/LguPickerModal').then((m) => ({ default: m.LguPickerModal }))
-);
-const MyReportsModal = React.lazy(() =>
-  import('./components/MyReportsModal').then((m) => ({ default: m.MyReportsModal }))
-);
 const AdminConsoleModal = React.lazy(() =>
   import('./components/AdminConsoleModal').then((m) => ({ default: m.AdminConsoleModal }))
-);
-const ProgressModal = React.lazy(() =>
-  import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal }))
-);
-const BrandMenuModal = React.lazy(() =>
-  import('./components/BrandMenuModal').then((m) => ({ default: m.BrandMenuModal }))
-);
-const InfoPageModal = React.lazy(() =>
-  import('./components/InfoPageModal').then((m) => ({ default: m.InfoPageModal }))
-);
-const StatsModal = React.lazy(() =>
-  import('./components/StatsModal').then((m) => ({ default: m.StatsModal }))
-);
-const ClaimLguModal = React.lazy(() =>
-  import('./components/ClaimLguModal').then((m) => ({ default: m.ClaimLguModal }))
 );
 
 const INFO_PAGES: InfoPageId[] = ['about', 'how-it-works', 'contribute', 'faq', 'terms', 'privacy'];
@@ -69,13 +52,16 @@ export default function App() {
   const [mobileShowMap, setMobileShowMap] = useState(false);
 
   const [wizardOpen, setWizardOpen] = useState(initialPath === '/report');
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
   const [wizardInitialCategory, setWizardInitialCategory] = useState<CategoryId | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [myReportsOpen, setMyReportsOpen] = useState(false);
+  const [myReportsFromWizard, setMyReportsFromWizard] = useState(false);
   const [adminOpen, setAdminOpen] = useState(initialPath === '/admin');
-  const [progressOpen, setProgressOpen] = useState(initialPath === '/progress');
-  const [statsOpen, setStatsOpen] = useState(initialPath === '/stats');
+  const [statsOpen, setStatsOpen] = useState(initialPath === '/stats' || initialPath === '/progress');
+  const [statsTab, setStatsTab] = useState<'overview' | 'coverage'>(initialPath === '/progress' ? 'coverage' : 'overview');
   const [claimOpen, setClaimOpen] = useState(initialPath === '/claim');
+  const [contactOpen, setContactOpen] = useState(initialPath === '/contact');
   const [menuOpen, setMenuOpen] = useState(false);
   const [infoPage, setInfoPage] = useState<InfoPageId | null>(() => {
     const clean = initialPath.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -106,7 +92,7 @@ export default function App() {
       setSelectedReportId(null);
       setAdminOpen(false);
       setWizardOpen(false);
-      setProgressOpen(false);
+      setStatsOpen(false);
       return;
     }
 
@@ -114,7 +100,7 @@ export default function App() {
       setShowWelcome(false);
       setAdminOpen(true);
       setWizardOpen(false);
-      setProgressOpen(false);
+      setStatsOpen(false);
       return;
     }
 
@@ -122,13 +108,25 @@ export default function App() {
       setShowWelcome(false);
       setWizardOpen(true);
       setAdminOpen(false);
-      setProgressOpen(false);
+      setStatsOpen(false);
+      return;
+    }
+
+    if (clean === '/contact') {
+      setShowWelcome(false);
+      setContactOpen(true);
+      setClaimOpen(false);
+      setStatsOpen(false);
+      setAdminOpen(false);
+      setWizardOpen(false);
+      setInfoPage(null);
       return;
     }
 
     if (clean === '/progress') {
       setShowWelcome(false);
-      setProgressOpen(true);
+      setStatsTab('coverage');
+      setStatsOpen(true);
       setAdminOpen(false);
       setWizardOpen(false);
       setInfoPage(null);
@@ -139,7 +137,7 @@ export default function App() {
     if (INFO_PAGES.includes(maybeInfo as InfoPageId)) {
       setShowWelcome(false);
       setInfoPage(maybeInfo as InfoPageId);
-      setProgressOpen(false);
+      setStatsOpen(false);
       setAdminOpen(false);
       setWizardOpen(false);
       return;
@@ -231,8 +229,8 @@ export default function App() {
       title = INFO_PAGE_TITLES[infoPage];
     } else if (wizardOpen) {
       title = 'Submit Anonymous Report | AksyonPH';
-    } else if (progressOpen) {
-      title = 'Nationwide Progress | AksyonPH';
+    } else if (statsOpen) {
+      title = statsTab === 'coverage' ? 'LGU Coverage | AksyonPH' : 'Transparency Stats | AksyonPH';
     } else if (selectedReport) {
       title = `${selectedReport.ref_code} — ${selectedReport.title} | AksyonPH`;
       desc = `${selectedReport.barangay}, ${selectedReport.lgu_name}: ${selectedReport.description}`.slice(0, 155);
@@ -251,8 +249,8 @@ export default function App() {
         ? `/${infoPage}`
         : wizardOpen
           ? '/report'
-          : progressOpen
-            ? '/progress'
+          : statsOpen
+            ? statsTab === 'coverage' ? '/progress' : '/stats'
             : selectedReport
               ? `/reports/${selectedReport.ref_code}`
               : !showWelcome
@@ -267,14 +265,14 @@ export default function App() {
     if (ogTitle) ogTitle.setAttribute('content', title);
     const ogDesc = document.querySelector('meta[property="og:description"]');
     if (ogDesc) ogDesc.setAttribute('content', desc);
-  }, [showWelcome, activeLgu.id, activeLgu.name, activeLgu.province, selectedReport, adminOpen, wizardOpen, progressOpen, infoPage]);
+  }, [showWelcome, activeLgu.id, activeLgu.name, activeLgu.province, selectedReport, adminOpen, wizardOpen, statsOpen, statsTab, infoPage]);
 
   const handleMenuSelect = (action: MenuActionId) => {
     setMenuOpen(false);
     if (action === 'home') {
       // Main map page with Listahan hidden
       setInfoPage(null);
-      setProgressOpen(false);
+      setStatsOpen(false);
       setAdminOpen(false);
       setWizardOpen(false);
       setSelectedReportId(null);
@@ -285,32 +283,41 @@ export default function App() {
     }
     if (action === 'progress') {
       setInfoPage(null);
-      setStatsOpen(false);
       setClaimOpen(false);
-      setProgressOpen(true);
+      setStatsTab('coverage');
+      setStatsOpen(true);
       setShowWelcome(false);
       pushUrl('/progress');
       return;
     }
     if (action === 'stats') {
       setInfoPage(null);
-      setProgressOpen(false);
       setClaimOpen(false);
+      setStatsTab('overview');
       setStatsOpen(true);
       setShowWelcome(false);
       pushUrl('/stats');
       return;
     }
+    if (action === 'contact') {
+      setInfoPage(null);
+      setStatsOpen(false);
+      setClaimOpen(false);
+      setContactOpen(true);
+      setShowWelcome(false);
+      pushUrl('/contact');
+      return;
+    }
     if (action === 'claim') {
       setInfoPage(null);
-      setProgressOpen(false);
       setStatsOpen(false);
+      setContactOpen(false);
       setClaimOpen(true);
       setShowWelcome(false);
       pushUrl('/claim');
       return;
     }
-    setProgressOpen(false);
+    setStatsOpen(false);
     setAdminOpen(false);
     setWizardOpen(false);
     setShowWelcome(false);
@@ -493,7 +500,10 @@ export default function App() {
           locationError={welcomeLocationError}
           onUseLocation={handleUseLocation}
           onPickLgu={() => setPickerOpen(true)}
-          onOpenProgress={() => setProgressOpen(true)}
+          onOpenProgress={() => {
+            setStatsTab('coverage');
+            setStatsOpen(true);
+          }}
         />
       ) : (
         <>
@@ -525,31 +535,35 @@ export default function App() {
             <ChevronDown className="w-3.5 h-3.5 text-[#5F5C55] shrink-0" />
           </button>
 
-          {/* TopBar only needed on mobile when viewing the full-screen map */}
-          <div className={!mobileShowMap ? 'hidden' : 'md:hidden'}>
-            <TopBar
-              lang={lang}
-              onToggleLang={() => setLang((prev) => nextLang(prev))}
-              onOpenMenu={() => setMenuOpen(true)}
-              onOpenMyReports={() => setMyReportsOpen(true)}
-              onOpenAdmin={() => {
-                setAdminOpen(true);
-                pushUrl('/admin');
-              }}
-              onOpenWizard={() => {
-                setPickedCoords({ lat: activeLgu.center_lat, lng: activeLgu.center_lng });
-                setWizardOpen(true);
-                pushUrl('/report');
-              }}
-              savedCount={getSavedReportRefs().length}
-            />
-          </div>
+          {/* AksyonPH brand pill on mobile Map tab (LGU switching lives in Near you) */}
+          {mobileShowMap && (
+            <div className="md:hidden fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-30 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => {
+                  setInfoPage(null);
+                  setClaimOpen(false);
+                  setStatsOpen(false);
+                  setPickerOpen(false);
+                  setMyReportsOpen(false);
+                  setWizardOpen(false);
+                  setMenuOpen(true);
+                }}
+                aria-label="Open AksyonPH menu"
+                className="pointer-events-auto press flex items-center gap-2 px-3.5 py-2 rounded-full sheet-glass hover:bg-white cursor-pointer"
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-[#C81E28] shadow-[0_0_0_3px_rgba(200,30,40,0.18)] shrink-0" />
+                <span className="font-head font-bold tracking-[0.05em] text-[15px] text-[#15171A] uppercase whitespace-nowrap">
+                  Aksyon<span className="text-[#C81E28]">PH</span>
+                </span>
+              </button>
+            </div>
+          )}
 
-          {!mobileShowMap && !selectedReport && (
+          {!mobileShowMap && (
             <GrabMobileHome
               lang={lang}
               activeLgu={activeLgu}
-              lguReports={lguReports}
               filteredReports={filteredReports}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
@@ -557,23 +571,8 @@ export default function App() {
               onCategoryChange={setCategoryFilter}
               statusFilter={statusFilter}
               onStatusChange={setStatusFilter}
-              savedCount={getSavedReportRefs().length}
               onToggleLang={() => setLang((prev) => nextLang(prev))}
-              onOpenMenu={() => setMenuOpen(true)}
-              onOpenMyReports={() => setMyReportsOpen(true)}
-              onOpenAdmin={() => {
-                setAdminOpen(true);
-                pushUrl('/admin');
-              }}
               onOpenPicker={() => setPickerOpen(true)}
-              onOpenMap={() => setMobileShowMap(true)}
-              onOpenProgress={() => setProgressOpen(true)}
-              onOpenWizard={(cat) => {
-                setWizardInitialCategory(cat ?? null);
-                setPickedCoords({ lat: activeLgu.center_lat, lng: activeLgu.center_lng });
-                setWizardOpen(true);
-                pushUrl('/report');
-              }}
               onSelectReport={(report) => {
                 setSelectedReportId(report.id);
                 setMobileShowMap(false);
@@ -583,22 +582,95 @@ export default function App() {
             />
           )}
 
-          {mobileShowMap && (
-            <button
-              type="button"
-              onClick={() => setMobileShowMap(false)}
-              className="md:hidden fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 press flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#15171A] text-white text-[13.5px] font-semibold shadow-xl cursor-pointer"
-            >
-              <List className="w-4 h-4" />
-              <span>{lang === 'tl' ? 'Home' : 'Home'}</span>
-            </button>
+          {!adminOpen && !(wizardOpen && wizardStep === 2) && (
+            <MobileBottomBar
+              lang={lang}
+              activeTab={
+                wizardOpen || myReportsOpen
+                  ? 'report'
+                  : menuOpen || infoPage || claimOpen || contactOpen
+                    ? 'more'
+                    : statsOpen
+                      ? 'stats'
+                      : mobileShowMap
+                        ? 'map'
+                        : 'near'
+              }
+              onSelectNear={() => {
+                setWizardOpen(false);
+                setWizardInitialCategory(null);
+                setMenuOpen(false);
+                setInfoPage(null);
+                setClaimOpen(false);
+                setContactOpen(false);
+                setStatsOpen(false);
+                setPickerOpen(false);
+                setMyReportsOpen(false);
+                setSelectedReportId(null);
+                setMobileShowMap(false);
+                pushUrl(`/lgu/${activeLgu.id}`);
+              }}
+              onSelectStats={() => {
+                setWizardOpen(false);
+                setWizardInitialCategory(null);
+                setMenuOpen(false);
+                setInfoPage(null);
+                setClaimOpen(false);
+                setContactOpen(false);
+                setPickerOpen(false);
+                setMyReportsOpen(false);
+                setSelectedReportId(null);
+                setStatsTab('overview');
+                setStatsOpen(true);
+                pushUrl('/stats');
+              }}
+              onSelectReport={() => {
+                setMenuOpen(false);
+                setInfoPage(null);
+                setClaimOpen(false);
+                setContactOpen(false);
+                setStatsOpen(false);
+                setPickerOpen(false);
+                setMyReportsOpen(false);
+                setWizardInitialCategory(categoryFilter !== 'all' ? categoryFilter : null);
+                setWizardStep(categoryFilter !== 'all' ? 2 : 1);
+                setPickedCoords({ lat: activeLgu.center_lat, lng: activeLgu.center_lng });
+                setWizardOpen(true);
+                pushUrl('/report');
+              }}
+              onSelectMap={() => {
+                setWizardOpen(false);
+                setWizardInitialCategory(null);
+                setMenuOpen(false);
+                setInfoPage(null);
+                setClaimOpen(false);
+                setContactOpen(false);
+                setStatsOpen(false);
+                setPickerOpen(false);
+                setMyReportsOpen(false);
+                setSelectedReportId(null);
+                setMobileShowMap(true);
+                pushUrl(`/lgu/${activeLgu.id}`);
+              }}
+              onSelectMore={() => {
+                setWizardOpen(false);
+                setWizardInitialCategory(null);
+                setInfoPage(null);
+                setClaimOpen(false);
+                setContactOpen(false);
+                setStatsOpen(false);
+                setPickerOpen(false);
+                setMyReportsOpen(false);
+                setMenuOpen(true);
+              }}
+            />
           )}
 
           <aside
-            className={`fixed transition-transform duration-300 ease-out flex flex-col
+            className={`fixed flex flex-col
               left-0 right-0 bottom-0 top-0 z-40 bg-[#F6F5F1] rounded-none
               md:z-20 md:top-0 md:left-0 md:bottom-0 md:right-auto md:w-[396px] lg:w-[440px] xl:w-[472px] md:h-[100dvh] md:rounded-none md:border-r md:border-[#15171A]/12 md:shadow-[6px_0_28px_rgba(21,23,26,0.08)] md:p-0
-              ${mobileShowMap || !selectedReport ? 'translate-y-full md:translate-y-0' : 'translate-y-0'}
+              ${mobileShowMap || !selectedReport ? 'hidden md:flex' : 'flex animate-page-in md:animate-none'}
             `}
           >
             {/* Persistent Docked Desktop Red Brand Header (keeps My Reports, Admin, Lang & LGU Switcher accessible everywhere) */}
@@ -637,38 +709,22 @@ export default function App() {
                 <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setMyReportsOpen(true)}
-                    title={t(lang, 'myReports')}
-                    aria-label={t(lang, 'myReports')}
-                    className="press relative w-8.5 h-8.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4" />
-                    {getSavedReportRefs().length > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#15171A] text-white text-[10px] font-bold flex items-center justify-center tabular">
-                        {getSavedReportRefs().length}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminOpen(true);
-                      pushUrl('/admin');
-                    }}
-                    title={t(lang, 'adminPortal')}
-                    aria-label={t(lang, 'adminPortal')}
-                    className="press w-8.5 h-8.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white cursor-pointer"
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setLang((prev) => nextLang(prev))}
                     title="Switch language"
                     className="press h-8.5 px-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center gap-1 text-[12px] font-semibold text-white cursor-pointer"
                   >
                     <Globe className="w-3.5 h-3.5" />
                     <span>{LANG_NAMES[lang].short}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    title="Menu"
+                    aria-label="Open menu"
+                    className="press h-8.5 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center gap-1.5 text-[12px] font-semibold text-white cursor-pointer"
+                  >
+                    <Menu className="w-3.5 h-3.5" />
+                    <span>Menu</span>
                   </button>
                 </div>
               </div>
@@ -702,7 +758,7 @@ export default function App() {
                       placeholder={t(lang, 'searchPlaceholder')}
                       className="flex-1 min-w-0 bg-transparent text-[14px] text-[#15171A] placeholder:text-[#5F5C55]/75 focus:outline-none"
                     />
-                    {searchQuery ? (
+                    {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
@@ -711,26 +767,40 @@ export default function App() {
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                    ) : (
-                      <select
-                        value={categoryFilter}
-                        onChange={(e) => setCategoryFilter(e.target.value as CategoryId | 'all')}
-                        aria-label="Filter by category"
-                        className="shrink-0 max-w-[116px] rounded-xl bg-[#F6F5F1] border border-[#15171A]/10 px-2 py-1 text-[12px] font-medium text-[#15171A] focus:outline-none"
-                      >
-                        <option value="all">{t(lang, 'all')}</option>
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {getCategoryLabel(cat.id, lang)}
-                          </option>
-                        ))}
-                      </select>
                     )}
                   </div>
                 </div>
 
+                {/* Desktop Category Dropdown (directly under search bar, clear & tidy) */}
+                <div className="hidden md:flex shrink-0 items-center gap-2 pt-2.5 px-4">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value as CategoryId | 'all')}
+                    aria-label="Filter by category"
+                    className="flex-1 min-w-0 rounded-xl bg-white border border-[#15171A]/12 px-3 py-2 text-[13px] font-medium text-[#15171A] focus:outline-none focus:border-[#C81E28] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
+                  >
+                    <option value="all">
+                      {lang === 'en' ? 'All categories' : lang === 'il' ? 'Amin a kategoria' : lang === 'bi' ? 'Tanang kategorya' : 'Lahat ng kategorya'}
+                    </option>
+                    {CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {getCategoryLabel(cat.id, lang)}
+                      </option>
+                    ))}
+                  </select>
+                  {categoryFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('all')}
+                      className="press shrink-0 px-2.5 py-2 rounded-xl text-[12px] font-semibold text-[#C81E28] hover:bg-[#FEE2E2]/60 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
                 {/* Clean Underline Status Tabs (matches Mobile) */}
-                <div className="hidden md:grid grid-cols-4 border-b border-[#15171A]/10 bg-[#F6F5F1] px-2 pt-2.5 shrink-0">
+                <div className="hidden md:grid grid-cols-4 border-b border-[#15171A]/10 bg-[#F6F5F1] px-2 pt-1.5 shrink-0">
                   {(
                     [
                       ['all', t(lang, 'all')],
@@ -764,7 +834,10 @@ export default function App() {
                     reports={lguReports}
                     lang={lang}
                     onChangeLgu={() => setPickerOpen(true)}
-                    onOpenProgress={() => setProgressOpen(true)}
+                    onOpenProgress={() => {
+            setStatsTab('coverage');
+            setStatsOpen(true);
+          }}
                   />
 
                   <ReportList
@@ -803,7 +876,7 @@ export default function App() {
         </>
       )}
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#F6F5F1]" />}>
       {wizardOpen && (
         <ReportWizardModal
           lang={lang}
@@ -812,8 +885,17 @@ export default function App() {
           initialCategory={wizardInitialCategory}
           existingReports={reports}
           pickedCoords={pickedCoords}
+          savedCount={getSavedReportRefs().length}
+          onOpenMyReports={() => {
+            setWizardOpen(false);
+            setWizardStep(1);
+            setMyReportsFromWizard(true);
+            setMyReportsOpen(true);
+          }}
+          onStepChange={setWizardStep}
           onClose={() => {
             setWizardOpen(false);
+            setWizardStep(1);
             setWizardInitialCategory(null);
             if (!selectedReportId) pushUrl(showWelcome ? '/' : `/lgu/${activeLgu.id}`);
           }}
@@ -844,7 +926,15 @@ export default function App() {
         <MyReportsModal
           lang={lang}
           reports={reports}
-          onClose={() => setMyReportsOpen(false)}
+          onClose={() => {
+            setMyReportsOpen(false);
+            if (myReportsFromWizard) {
+              setMyReportsFromWizard(false);
+              setWizardStep(1);
+              setWizardOpen(true);
+              pushUrl('/report');
+            }
+          }}
           onOpenReport={(r) => {
             const owning = lgus.find((l) => l.id === r.lgu_id);
             if (owning) setActiveLgu(owning);
@@ -870,28 +960,13 @@ export default function App() {
         />
       )}
 
-      {progressOpen && (
-        <ProgressModal
-          lang={lang}
-          lgus={lgus}
-          reports={reports}
-          onBackToMenu={() => {
-            setProgressOpen(false);
-            setMenuOpen(true);
-          }}
-          onClose={() => {
-            setProgressOpen(false);
-            pushUrl(showWelcome ? '/' : `/lgu/${activeLgu.id}`);
-          }}
-          onSelectLgu={handleSelectLgu}
-        />
-      )}
-
       {statsOpen && (
         <StatsModal
+          key={statsTab}
           lang={lang}
           lgus={lgus}
           reports={reports}
+          initialTab={statsTab}
           onBackToMenu={() => {
             setStatsOpen(false);
             setMenuOpen(true);
@@ -920,9 +995,29 @@ export default function App() {
         />
       )}
 
+      {contactOpen && (
+        <ContactUsModal
+          lang={lang}
+          onBackToMenu={() => {
+            setContactOpen(false);
+            setMenuOpen(true);
+          }}
+          onClose={() => {
+            setContactOpen(false);
+            pushUrl(showWelcome ? '/' : `/lgu/${activeLgu.id}`);
+          }}
+        />
+      )}
+
       {menuOpen && (
         <BrandMenuModal
           lang={lang}
+          onOpenAdmin={() => {
+            setMenuOpen(false);
+            setAdminOpen(true);
+            pushUrl('/admin');
+          }}
+          onToggleLang={() => setLang((prev) => nextLang(prev))}
           onClose={() => setMenuOpen(false)}
           onSelect={handleMenuSelect}
         />
@@ -948,7 +1043,8 @@ export default function App() {
           }}
           onOpenProgress={() => {
             setInfoPage(null);
-            setProgressOpen(true);
+            setStatsTab('coverage');
+            setStatsOpen(true);
             pushUrl('/progress');
           }}
         />

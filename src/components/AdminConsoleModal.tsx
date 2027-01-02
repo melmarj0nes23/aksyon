@@ -18,6 +18,7 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Mail,
   MapPin,
   MessageSquare,
   Printer,
@@ -78,7 +79,21 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
 
   const [accessCheck, setAccessCheck] = useState<'idle' | 'checking' | 'done'>('idle');
   const [access, setAccess] = useState<AdminAccessResult | null>(null);
-  const [tab, setTab] = useState<'dashboard' | 'reports' | 'archive' | 'access' | 'applications'>('dashboard');
+  const [tab, setTab] = useState<'dashboard' | 'reports' | 'archive' | 'access' | 'applications' | 'inquiries'>('dashboard');
+  const [inquiries, setInquiries] = useState<
+    Array<{
+      id: string;
+      name: string;
+      email: string;
+      topic: string;
+      message: string;
+      status: 'new' | 'read' | 'resolved';
+      created_at: string;
+    }>
+  >([]);
+  const [loadingInquiries, setLoadingInquiries] = useState(false);
+  const [updatingInquiryId, setUpdatingInquiryId] = useState<string | null>(null);
+  const newInquiryCount = inquiries.filter((i) => i.status === 'new').length;
   const [applications, setApplications] = useState<
     Array<{
       id: string;
@@ -262,11 +277,51 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     }
   };
 
+  const fetchInquiries = async () => {
+    if (!isSuperAdmin) return;
+    setLoadingInquiries(true);
+    try {
+      const token = await getToken();
+      const res = await fetch('/api/admin/inquiries', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { inquiries?: typeof inquiries };
+        setInquiries(data.inquiries ?? []);
+      }
+    } catch {
+      // ignore fetch error
+    } finally {
+      setLoadingInquiries(false);
+    }
+  };
+
   useEffect(() => {
     if (access?.allowed && isSuperAdmin) {
       void fetchApplications();
+      void fetchInquiries();
     }
   }, [access?.allowed, isSuperAdmin]);
+
+  const handleUpdateInquiryStatus = async (inquiryId: string, status: 'read' | 'resolved') => {
+    setUpdatingInquiryId(inquiryId);
+    try {
+      const token = await getToken();
+      const res = await fetch(`/api/admin/inquiries/${encodeURIComponent(inquiryId)}/status`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        setInquiries((prev) => prev.map((i) => (i.id === inquiryId ? { ...i, status } : i)));
+      }
+    } finally {
+      setUpdatingInquiryId(null);
+    }
+  };
 
   const handleReviewApplication = async (appId: string, action: 'approve' | 'reject') => {
     setReviewingAppId(appId);
@@ -866,6 +921,24 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                       {pendingAppCount > 0 && (
                         <span className="tabular text-[10.5px] font-bold px-1.5 py-0.2 rounded-full bg-[#C81E28] text-white">
                           {pendingAppCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openTab('inquiries');
+                        void fetchInquiries();
+                      }}
+                      className={`press shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer ${
+                        tab === 'inquiries' ? 'bg-white text-[#15171A] shadow-sm' : 'text-[#5F5C55] hover:text-[#15171A]'
+                      }`}
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      Inquiries
+                      {newInquiryCount > 0 && (
+                        <span className="tabular text-[10.5px] font-bold px-1.5 py-0.2 rounded-full bg-[#C81E28] text-white">
+                          {newInquiryCount}
                         </span>
                       )}
                     </button>
@@ -1620,6 +1693,89 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                     </div>
                   )}
                 </div>
+              </div>
+            ) : tab === 'inquiries' && isSuperAdmin ? (
+              <div className="flex-1 overflow-y-auto sheet-scroll p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-head font-bold text-[19px] text-[#15171A]">Contact Us Inquiries</h3>
+                    <p className="text-[12.5px] text-[#5F5C55]">
+                      Visible only to Super Admins.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fetchInquiries()}
+                    className="press px-3 py-1.5 rounded-xl bg-white border border-[#15171A]/12 text-[12.5px] font-semibold text-[#15171A] cursor-pointer"
+                  >
+                    Refresh
+                  </button>
+                </div>
+
+                {loadingInquiries ? (
+                  <div className="py-12 flex items-center justify-center gap-2 text-[14px] text-[#5F5C55]">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Loading inquiries...
+                  </div>
+                ) : inquiries.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-[#15171A]/10 p-8 text-center text-[14px] text-[#5F5C55]">
+                    No inquiries yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {inquiries.map((inq) => (
+                      <div
+                        key={inq.id}
+                        className="bg-white rounded-2xl border border-[#15171A]/10 p-4 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[15px] text-[#15171A]">{inq.name}</div>
+                            <div className="text-[12.5px] font-mono text-[#15171A] mt-0.5">{inq.email}</div>
+                            <div className="text-[12px] text-[#5F5C55] capitalize mt-0.5">
+                              Topic: {inq.topic} · {new Date(inq.created_at).toLocaleString()}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                              inq.status === 'resolved'
+                                ? 'bg-[#DCFCE7] text-[#166534]'
+                                : inq.status === 'read'
+                                  ? 'bg-[#E0F2FE] text-[#075985]'
+                                  : 'bg-[#FEF3C7] text-[#B45309]'
+                            }`}
+                          >
+                            {inq.status}
+                          </span>
+                        </div>
+                        <div className="text-[13.5px] text-[#15171A]/90 bg-[#F6F5F1] rounded-xl px-3.5 py-2.5 whitespace-pre-wrap">
+                          {inq.message}
+                        </div>
+                        {inq.status !== 'resolved' && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {inq.status === 'new' && (
+                              <button
+                                type="button"
+                                disabled={updatingInquiryId === inq.id}
+                                onClick={() => void handleUpdateInquiryStatus(inq.id, 'read')}
+                                className="press px-3 py-1.5 rounded-xl bg-white border border-[#15171A]/15 hover:bg-[#F0EEE8] text-[#15171A] text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
+                              >
+                                Mark as Read
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={updatingInquiryId === inq.id}
+                              onClick={() => void handleUpdateInquiryStatus(inq.id, 'resolved')}
+                              className="press px-3.5 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
+                            >
+                              Mark Resolved
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : tab === 'applications' && isSuperAdmin ? (
               <div className="flex-1 overflow-y-auto sheet-scroll p-5 space-y-4">

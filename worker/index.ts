@@ -919,6 +919,99 @@ export default {
         return json({ ok: true });
       }
 
+      // POST /api/inquiries (public — submit Contact Us inquiry for super_admin review)
+      if (pathname === '/api/inquiries' && request.method === 'POST') {
+        const body = (await request.json().catch(() => null)) as {
+          name?: string;
+          email?: string;
+          topic?: string;
+          message?: string;
+          website?: string;
+          elapsedMs?: number;
+        } | null;
+
+        if (!body) return json({ error: 'Invalid request body.' }, 400);
+        // Anti-spam honeypot & minimum fill timer
+        if (body.website && String(body.website).trim() !== '') {
+          return json({ ok: true, id: 'ignored' }, 201);
+        }
+        if (typeof body.elapsedMs === 'number' && body.elapsedMs < 2000) {
+          return json({ error: 'Please take a moment to complete the form.' }, 400);
+        }
+
+        const name = String(body.name || '').trim().slice(0, 120);
+        const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
+        const allowedTopics = new Set(['general', 'bug', 'partnership', 'feedback']);
+        const rawTopic = String(body.topic || 'general').trim().toLowerCase();
+        const topic = allowedTopics.has(rawTopic) ? rawTopic : 'general';
+        const message = String(body.message || '').trim().slice(0, 2000);
+
+        if (!name || !email || !email.includes('@') || !message) {
+          return json({ error: 'Please provide your name, a valid email address, and a message.' }, 400);
+        }
+
+        const okRate = await checkRateLimit(env.DB, `inq:${ipHash}`, 5, 3600);
+        if (!okRate) {
+          return json({ error: 'Too many messages sent recently. Please try again later.' }, 429);
+        }
+
+        const id = `inq-${crypto.randomUUID().slice(0, 8)}`;
+        await env.DB.prepare(
+          `INSERT INTO inquiries (id, name, email, topic, message, status)
+           VALUES (?, ?, ?, ?, ?, 'new')`
+        )
+          .bind(id, name, email, topic, message)
+          .run();
+
+        return json({ ok: true, id }, 201);
+      }
+
+      // GET /api/admin/inquiries (super_admin only)
+      if (pathname === '/api/admin/inquiries' && request.method === 'GET') {
+        const admin = await authenticateClerkAdmin(request, env);
+        if (!admin) return json({ error: 'Unauthorized' }, 401);
+        if (!admin.allowed || admin.role !== 'super_admin') {
+          return json({ error: 'Forbidden: Super Admin access required.' }, 403);
+        }
+
+        const rows = await env.DB.prepare(
+          `SELECT id, name, email, topic, message, status, reviewed_by, reviewed_at, created_at
+           FROM inquiries
+           ORDER BY CASE WHEN status = 'new' THEN 0 WHEN status = 'read' THEN 1 ELSE 2 END, created_at DESC
+           LIMIT 100`
+        ).all<Record<string, unknown>>();
+
+        return json({ inquiries: rows.results });
+      }
+
+      // POST /api/admin/inquiries/:id/status (super_admin only)
+      const inqStatusMatch = pathname.match(/^\/api\/admin\/inquiries\/([^/]+)\/status$/);
+      if (inqStatusMatch && request.method === 'POST') {
+        const admin = await authenticateClerkAdmin(request, env);
+        if (!admin) return json({ error: 'Unauthorized' }, 401);
+        if (!admin.allowed || admin.role !== 'super_admin') {
+          return json({ error: 'Forbidden: Super Admin access required.' }, 403);
+        }
+
+        const inquiryId = decodeURIComponent(inqStatusMatch[1]);
+        const body = (await request.json().catch(() => null)) as {
+          status?: 'read' | 'resolved';
+        } | null;
+
+        if (!body || (body.status !== 'read' && body.status !== 'resolved')) {
+          return json({ error: 'Invalid status.' }, 400);
+        }
+
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `UPDATE inquiries SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?`
+        )
+          .bind(body.status, admin.email || admin.clerkUserId || 'super_admin', now, inquiryId)
+          .run();
+
+        return json({ ok: true, id: inquiryId, status: body.status });
+      }
+
       // POST /api/lgu-applications (public — submit LGU Rep onboarding request for super_admin review)
       if (pathname === '/api/lgu-applications' && request.method === 'POST') {
         const body = (await request.json().catch(() => null)) as {

@@ -334,7 +334,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = ({
   return (
     <>
       <div ref={containerRef} className="fixed inset-0 w-full h-full z-0" aria-label="Interactive LGU issue map" />
-      <div className="fixed top-[146px] md:top-auto md:bottom-[24px] right-3 md:right-7 z-20 flex flex-col items-end gap-2">
+      <div className="fixed top-[max(88px,calc(env(safe-area-inset-top)+76px))] md:top-auto md:bottom-[24px] right-3 md:right-7 z-20 flex flex-col items-end gap-2">
         <button
           type="button"
           onClick={handleLocateMe}

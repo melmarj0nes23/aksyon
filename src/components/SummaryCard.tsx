@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, MapPin } from 'lucide-react';
+import { AlertCircle, ChevronRight } from 'lucide-react';
 import type { CivicReport, Lang, Lgu } from '../lib/types';
 import { t } from '../lib/i18n';
 
@@ -15,7 +15,6 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
   lgu,
   reports,
   lang,
-  onChangeLgu,
   onOpenProgress,
 }) => {
   const total = reports.length;
@@ -30,34 +29,8 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-[#15171A]/10 p-4 shadow-[0_2px_10px_rgba(17,20,24,0.03)]">
-      <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-[#C81E28] shrink-0" />
-            <h2 className="font-head font-semibold text-[21px] leading-tight text-[#15171A] truncate">
-              {lgu.name}
-            </h2>
-          </div>
-          <p className="text-[13px] text-[#5F5C55] mt-0.5 truncate">
-            {lgu.province} · {lgu.region}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onChangeLgu}
-          className="press shrink-0 text-[13px] font-semibold text-[#B45309] hover:text-[#92400E] px-3 py-1 rounded-full bg-[#FEF3C7] cursor-pointer"
-        >
-          {t(lang, 'change')}
-        </button>
-      </div>
-
-      {lgu.admin_status === 'active' ? (
-        <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#166534] bg-[#DCFCE7]/80 border border-[#16A34A]/20 rounded-xl px-3 py-2 mb-3.5">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span className="truncate">{lgu.office_name || t(lang, 'activeLguBadge')}</span>
-        </div>
-      ) : (
-        <div className="flex items-start gap-2 text-[12.5px] text-[#9A3412] bg-[#FFEDD5]/85 border border-[#EA580C]/20 rounded-xl px-3 py-2 mb-3.5">
+      {lgu.admin_status !== 'active' && (
+        <div className="flex items-start gap-2 text-[12.5px] text-[#9A3412] bg-[#FFEDD5]/85 border border-[#EA580C]/20 rounded-xl px-3 py-2 mb-3">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <span className="font-semibold">{t(lang, 'awaitingRepBadge')}</span>

@@ -106,9 +106,9 @@ input[type="date"] {
   display: none;
 }
 
-/* MapLibre controls aligned flush with Locate Me button */
+/* MapLibre controls aligned flush with top-left LGU pill on mobile */
 .maplibregl-ctrl-top-right {
-  top: 70px !important;
+  top: max(12px, env(safe-area-inset-top)) !important;
   right: 12px !important;
 }
 @media (min-width: 768px) {

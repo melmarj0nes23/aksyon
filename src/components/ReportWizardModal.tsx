@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Camera, Check, CheckCircle2, Copy, Loader2, LocateFixed, MapPin, ShieldCheck, ThumbsUp, X } from 'lucide-react';
+import { AlertTriangle, Camera, Check, CheckCircle2, ChevronRight, Copy, Loader2, LocateFixed, MapPin, ShieldCheck, ThumbsUp, X } from 'lucide-react';
 import type { CategoryId, CivicReport, Lang, Lgu, PhotoSlot } from '../lib/types';
 import { CATEGORIES, getCategoryDesc, getCategoryLabel } from '../lib/categories';
 import { t } from '../lib/i18n';
@@ -17,6 +17,9 @@ interface ReportWizardModalProps {
   initialCategory?: CategoryId | null;
   existingReports: CivicReport[];
   pickedCoords: { lat: number; lng: number };
+  savedCount?: number;
+  onOpenMyReports?: () => void;
+  onStepChange?: (step: 1 | 2 | 3) => void;
   onClose: () => void;
   onCreated: (report: CivicReport) => void;
   onUpvoteExisting: (report: CivicReport) => void;
@@ -35,11 +38,19 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
   initialCategory = null,
   existingReports,
   pickedCoords,
+  savedCount = 0,
+  onOpenMyReports,
+  onStepChange,
   onClose,
   onCreated,
   onUpvoteExisting,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(initialCategory ? 2 : 1);
+
+  const changeStep = (next: 1 | 2 | 3) => {
+    setStep(next);
+    onStepChange?.(next);
+  };
   const [selectedLguId, setSelectedLguId] = useState(initialLgu.id);
   const [categoryId, setCategoryId] = useState<CategoryId>(initialCategory ?? 'pothole');
   const [barangay, setBarangay] = useState('');
@@ -187,7 +198,7 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
       });
       setCreatedReport(report);
       onCreated(report);
-      setStep(3);
+      changeStep(3);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not submit report.');
     } finally {
@@ -208,29 +219,64 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#F6F5F1] sm:bg-black/45 sm:backdrop-blur-[2px] p-0 sm:p-4">
-      <div className="w-full h-[100dvh] rounded-none pt-[env(safe-area-inset-top)] sm:h-auto sm:pt-0 sm:max-w-[500px] sm:max-h-[92dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in">
-        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#15171A]/10">
+      <div className="w-full h-[100dvh] rounded-none sm:h-auto sm:max-w-[500px] sm:max-h-[92dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in">
+        <div className="shrink-0 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:pt-4 bg-gradient-to-br from-[#C81E28] via-[#B41922] to-[#8F121B] text-white">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
               {step === 3 ? 'Success' : step === 2 ? getCategoryLabel(categoryId, lang) : `Step ${step} of 2`}
             </div>
-            <h2 className="font-head font-semibold text-[20px] text-[#15171A]">
+            <h2 className="font-head font-semibold text-[20px] text-white">
               {step === 1 ? t(lang, 'wizardStep1') : step === 2 ? t(lang, 'wizardStep2') : t(lang, 'wizardSubmittedTitle')}
             </h2>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="press w-8 h-8 rounded-full bg-[#F0EEE8] hover:bg-[#E5E2D9] flex items-center justify-center text-[#15171A] cursor-pointer"
-            aria-label="Close"
+            onClick={() => {
+              if (step === 2 || step === 3) {
+                changeStep(1);
+              } else {
+                onClose();
+              }
+            }}
+            className={`${step === 1 ? 'hidden sm:flex' : 'flex'} press w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 items-center justify-center text-white cursor-pointer`}
+            aria-label={step === 1 ? 'Close' : 'Back to report categories'}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overflow-x-hidden sheet-scroll p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className={`flex-1 overflow-y-auto overflow-x-hidden sheet-scroll p-5 ${step === 1 ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-5' : 'pb-5'}`}>
           {step === 1 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="space-y-3">
+              {onOpenMyReports && (
+                <button
+                  type="button"
+                  onClick={onOpenMyReports}
+                  className="press w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl bg-white border border-[#15171A]/10 hover:border-[#C81E28]/35 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[14.5px] text-[#15171A] leading-tight">
+                      {t(lang, 'myReports')}
+                    </div>
+                    <div className="text-[12px] text-[#5F5C55] truncate mt-0.5">
+                      {savedCount > 0
+                        ? `${savedCount} ${lang === 'en' ? 'saved on this device' : 'na report sa device na ito'}`
+                        : lang === 'en'
+                          ? 'Track submitted reports & lookup code'
+                          : 'I-track ang mga report o maghanap ng code'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {savedCount > 0 && (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#15171A] text-white text-[11px] font-bold flex items-center justify-center tabular">
+                        {savedCount}
+                      </span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-[#5F5C55]/70" />
+                  </div>
+                </button>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {CATEGORIES.map((cat) => {
                 const selected = cat.id === categoryId;
                 return (
@@ -240,20 +286,14 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
                     onClick={() => {
                       setCategoryId(cat.id);
                       setStep2OpenedAt(Date.now());
-                      setStep(2);
+                      changeStep(2);
                     }}
-                    className={`press text-left p-3.5 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
+                    className={`press text-left p-3.5 rounded-2xl border transition-all flex items-start cursor-pointer ${
                       selected
                         ? 'bg-white border-[#C81E28] shadow-[0_4px_14px_rgba(200,30,40,0.12)]'
                         : 'bg-white border-[#15171A]/10 hover:border-[#15171A]/25'
                     }`}
                   >
-                    <span
-                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: cat.bg, color: cat.color }}
-                    >
-                      <CategoryIcon id={cat.id} className="w-[18px] h-[18px]" />
-                    </span>
                     <div className="min-w-0">
                       <div className="font-semibold text-[14.5px] text-[#15171A] leading-tight">
                         {getCategoryLabel(cat.id, lang)}
@@ -265,6 +305,7 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
                   </button>
                 );
               })}
+              </div>
             </div>
           )}
 
@@ -288,7 +329,7 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
+                  onClick={() => changeStep(1)}
                   className="text-[12.5px] font-semibold text-[#B45309] cursor-pointer"
                 >
                   {t(lang, 'change')}
@@ -542,12 +583,12 @@ export const ReportWizardModal: React.FC<ReportWizardModalProps> = ({
         </div>
 
         {step !== 1 && (
-        <div className="px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-white border-t border-[#15171A]/10 flex items-center justify-end gap-2">
+        <div className={`px-5 pt-3.5 bg-white border-t border-[#15171A]/10 flex items-center justify-end gap-2 ${step === 3 ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-3.5' : 'pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5'}`}>
           {step === 2 && (
             <>
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => changeStep(1)}
                 className="press px-4 py-2.5 rounded-xl text-[13.5px] font-semibold text-[#5F5C55] hover:bg-[#F0EEE8] cursor-pointer"
               >
                 {t(lang, 'back')}

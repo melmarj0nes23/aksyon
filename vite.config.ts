@@ -17,5 +17,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/maplibre-gl')) return 'vendor-maplibre';
+          if (id.includes('node_modules/@clerk')) return 'vendor-clerk';
+          if (id.includes('node_modules/react') || id.includes('node_modules/lucide-react')) return 'vendor-react';
+          if (id.includes('psgcData.json')) return 'data-psgc';
+        },
+      },
+    },
   },
 });

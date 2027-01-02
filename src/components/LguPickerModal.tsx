@@ -35,17 +35,17 @@ export const LguPickerModal: React.FC<LguPickerModalProps> = ({ lgus, selectedId
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full h-[100dvh] rounded-none pt-[env(safe-area-inset-top)] sm:h-auto sm:pt-0 sm:max-w-[460px] sm:max-h-[82dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
+        className="w-full h-[100dvh] rounded-none sm:h-auto sm:max-w-[460px] sm:max-h-[82dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
       >
-        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#15171A]/10">
+        <div className="shrink-0 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:pt-4 bg-gradient-to-br from-[#C81E28] via-[#B41922] to-[#8F121B] text-white">
           <div>
-            <h2 className="font-head font-semibold text-[20px] text-[#15171A]">Select City / Municipality</h2>
-            <p className="text-[12.5px] text-[#5F5C55]">Nationwide coverage · Claimed &amp; Awaiting LGU Rep</p>
+            <h2 className="font-head font-semibold text-[20px] text-white">Select City / Municipality</h2>
+            <p className="text-[12.5px] text-white/80">Nationwide coverage · Claimed &amp; Awaiting LGU Rep</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="press w-8 h-8 rounded-full bg-[#F0EEE8] flex items-center justify-center cursor-pointer"
+            className="press w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -65,7 +65,7 @@ export const LguPickerModal: React.FC<LguPickerModalProps> = ({ lgus, selectedId
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto sheet-scroll p-3 space-y-1.5">
+        <div className="flex-1 overflow-y-auto sheet-scroll p-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-3 space-y-1.5">
           {visible.map((lgu) => {
             const active = lgu.id === selectedId;
             return (

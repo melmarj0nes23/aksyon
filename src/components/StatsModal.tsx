@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ArrowLeft, Award, BarChart3, CheckCircle2, Clock, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, Award, BarChart3, CheckCircle2, Clock, Search, X } from 'lucide-react';
 import type { CivicReport, Lang, Lgu } from '../lib/types';
 import { CATEGORIES, getCategoryLabel } from '../lib/categories';
 
@@ -7,6 +7,7 @@ interface StatsModalProps {
   lang: Lang;
   lgus: Lgu[];
   reports: CivicReport[];
+  initialTab?: 'overview' | 'coverage';
   onBackToMenu: () => void;
   onClose: () => void;
   onSelectLgu: (lgu: Lgu) => void;
@@ -16,11 +17,14 @@ export const StatsModal: React.FC<StatsModalProps> = ({
   lang,
   lgus,
   reports,
+  initialTab = 'overview',
   onBackToMenu,
   onClose,
   onSelectLgu,
 }) => {
   const pick = (m: Record<Lang, string>) => m[lang];
+  const [subTab, setSubTab] = useState<'overview' | 'coverage'>(initialTab);
+  const [lguQuery, setLguQuery] = useState('');
 
   const stats = useMemo(() => {
     const activeLgus = lgus.filter((l) => l.admin_status === 'active').length;
@@ -44,6 +48,9 @@ export const StatsModal: React.FC<StatsModalProps> = ({
       .sort((a, b) => b.resolved - a.resolved || b.total - a.total)
       .slice(0, 6);
 
+    const activeList = lgus.filter((l) => l.admin_status === 'active');
+    const awaitingList = lgus.filter((l) => l.admin_status !== 'active');
+
     // Category breakdown
     const byCat = CATEGORIES.map((cat) => {
       const count = reports.filter((r) => r.category_id === cat.id).length;
@@ -54,8 +61,19 @@ export const StatsModal: React.FC<StatsModalProps> = ({
       };
     }).sort((a, b) => b.count - a.count);
 
-    return { activeLgus, total, resolved, inProgress, open, resolutionRate, topLgus, byCat };
+    return { activeLgus, total, resolved, inProgress, open, resolutionRate, topLgus, byCat, activeList, awaitingList };
   }, [lgus, reports]);
+
+  const filteredCoverage = useMemo(() => {
+    const q = lguQuery.trim().toLowerCase();
+    const sorted = [...lgus].sort(
+      (a, b) => (a.admin_status === 'active' ? -1 : 1) - (b.admin_status === 'active' ? -1 : 1) || a.name.localeCompare(b.name)
+    );
+    if (!q) return sorted.slice(0, 60);
+    return sorted
+      .filter((l) => l.name.toLowerCase().includes(q) || l.province.toLowerCase().includes(q) || l.region.toLowerCase().includes(q))
+      .slice(0, 60);
+  }, [lgus, lguQuery]);
 
   return (
     <div
@@ -67,50 +85,152 @@ export const StatsModal: React.FC<StatsModalProps> = ({
         aria-modal="true"
         aria-label="Transparency Stats"
         onClick={(e) => e.stopPropagation()}
-        className="w-full h-[100dvh] rounded-none pt-[env(safe-area-inset-top)] sm:h-auto sm:pt-0 sm:max-w-[680px] sm:max-h-[92dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
+        className="w-full h-[100dvh] rounded-none sm:h-auto sm:max-w-[680px] sm:max-h-[92dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-5 py-4 bg-white border-b border-[#15171A]/10">
-          <div className="flex items-start gap-3 min-w-0">
+        <div className="shrink-0 bg-gradient-to-br from-[#C81E28] via-[#B41922] to-[#8F121B] text-white">
+          <div className="flex items-start justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:pt-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={onBackToMenu}
+                aria-label="Back to menu"
+                className="hidden sm:flex press shrink-0 mt-0.5 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 items-center justify-center text-white cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <h2 className="font-head font-bold text-[21px] leading-tight text-white">
+                  {pick({
+                    tl: 'Transparency Stats',
+                    en: 'Transparency Stats',
+                    il: 'Transparency Stats',
+                    bi: 'Transparency Stats',
+                  })}
+                </h2>
+                <p className="text-[13px] text-white/80 mt-0.5">
+                  {pick({
+                    tl: 'Open data sa performance ng mga LGU sa buong Pilipinas',
+                    en: 'Open nationwide civic reporting & LGU resolution data',
+                    il: 'Open data iti performance dagiti LGU iti Pilipinas',
+                    bi: 'Open data sa performance sa mga LGU sa tibuok Pilipinas',
+                  })}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={onBackToMenu}
-              aria-label="Back to menu"
-              className="press shrink-0 mt-0.5 w-8 h-8 rounded-full bg-[#F0EEE8] hover:bg-[#E5E2D9] flex items-center justify-center text-[#15171A] cursor-pointer"
+              onClick={onClose}
+              aria-label="Close"
+              className="hidden sm:flex press shrink-0 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 items-center justify-center text-white cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <X className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <h2 className="font-head font-bold text-[21px] leading-tight text-[#15171A]">
-                {pick({
-                  tl: 'Transparency Stats',
-                  en: 'Transparency Stats',
-                  il: 'Transparency Stats',
-                  bi: 'Transparency Stats',
-                })}
-              </h2>
-              <p className="text-[13px] text-[#5F5C55] mt-0.5">
-                {pick({
-                  tl: 'Open data sa performance ng mga LGU sa buong Pilipinas',
-                  en: 'Open nationwide civic reporting & LGU resolution data',
-                  il: 'Open data iti performance dagiti LGU iti Pilipinas',
-                  bi: 'Open data sa performance sa mga LGU sa tibuok Pilipinas',
-                })}
-              </p>
-            </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="press shrink-0 w-8 h-8 rounded-full bg-[#F0EEE8] hover:bg-[#E5E2D9] flex items-center justify-center text-[#15171A] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          {/* Unified Stats / Coverage Sub-tabs */}
+          <div className="grid grid-cols-2 border-t border-white/15 bg-black/10 px-2">
+            {(
+              [
+                ['overview', pick({ tl: 'Overview', en: 'Overview', il: 'Overview', bi: 'Overview' })],
+                [
+                  'coverage',
+                  pick({
+                    tl: `LGU Coverage (${stats.activeLgus}/${lgus.length})`,
+                    en: `LGU Coverage (${stats.activeLgus}/${lgus.length})`,
+                    il: `LGU Coverage (${stats.activeLgus}/${lgus.length})`,
+                    bi: `LGU Coverage (${stats.activeLgus}/${lgus.length})`,
+                  }),
+                ],
+              ] as const
+            ).map(([key, label]) => {
+              const active = subTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSubTab(key)}
+                  className={`relative py-2.5 text-[13px] text-center transition-colors cursor-pointer ${
+                    active ? 'font-bold text-white' : 'font-medium text-white/75 hover:text-white'
+                  }`}
+                >
+                  {label}
+                  {active && (
+                    <span className="absolute bottom-0 left-6 right-6 h-[2.5px] rounded-full bg-white" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto sheet-scroll p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+        <div className="flex-1 overflow-y-auto sheet-scroll p-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-4">
+          {subTab === 'coverage' ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-white rounded-2xl border border-[#15171A]/10 p-3.5 text-center">
+                  <div className="font-head font-bold tabular text-[26px] text-[#166534]">{stats.activeList.length}</div>
+                  <div className="text-[12px] text-[#5F5C55]">
+                    {pick({ tl: 'Active LGU Reps', en: 'Active LGU Reps', il: 'Active LGU Reps', bi: 'Active LGU Reps' })}
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#15171A]/10 p-3.5 text-center">
+                  <div className="font-head font-bold tabular text-[26px] text-[#9A3412]">{stats.awaitingList.length}</div>
+                  <div className="text-[12px] text-[#5F5C55]">
+                    {pick({ tl: 'Naghihintay ng Rep', en: 'Awaiting Rep', il: 'Ur-urayen ti Rep', bi: 'Naghuwat og Rep' })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#5F5C55] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={lguQuery}
+                  onChange={(e) => setLguQuery(e.target.value)}
+                  placeholder={pick({
+                    tl: 'Hanapin ang lungsod o bayan...',
+                    en: 'Search city or municipality...',
+                    il: 'Biroken ti siudad wenno ili...',
+                    bi: 'Pangita og syudad o lungsod...',
+                  })}
+                  className="w-full rounded-xl bg-white border border-[#15171A]/10 pl-9 pr-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C81E28]/25"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                {filteredCoverage.map((lgu) => (
+                  <button
+                    key={lgu.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectLgu(lgu);
+                      onClose();
+                    }}
+                    className="press w-full flex items-center justify-between gap-2 p-3 rounded-2xl bg-white border border-[#15171A]/8 hover:border-[#C81E28]/35 text-left cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[14.5px] text-[#15171A] truncate">{lgu.name}</div>
+                      <div className="text-[12px] text-[#5F5C55] truncate">
+                        {lgu.province} · {lgu.region}
+                      </div>
+                    </div>
+                    {lgu.admin_status === 'active' ? (
+                      <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full">
+                        <CheckCircle2 className="w-3 h-3" /> Active
+                      </span>
+                    ) : (
+                      <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold text-[#9A3412] bg-[#FFEDD5] px-2.5 py-0.5 rounded-full">
+                        <Clock className="w-3 h-3" /> Awaiting
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+          <>
           {/* KPI Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="bg-white rounded-2xl border border-[#15171A]/10 p-3.5 text-center">
@@ -227,10 +347,10 @@ export const StatsModal: React.FC<StatsModalProps> = ({
               <Award className="w-4 h-4 text-[#B45309]" />
               <span>
                 {pick({
-                  tl: 'Mga Nangungunang LGU',
-                  en: 'Top Active LGUs',
-                  il: 'Dagiti Kangrunaan nga LGU',
-                  bi: 'Mga Nag-una nga LGU',
+                  tl: 'Pinakamabilis Mag-ayos',
+                  en: 'Top Resolving LGUs',
+                  il: 'Kapardasan a Mangsimpa',
+                  bi: 'Pinakapaspas Mo-ayo',
                 })}
               </span>
             </div>
@@ -278,6 +398,8 @@ export const StatsModal: React.FC<StatsModalProps> = ({
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

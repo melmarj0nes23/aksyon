@@ -36,23 +36,23 @@ export const MyReportsModal: React.FC<MyReportsModalProps> = ({ lang, reports, o
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full h-[100dvh] rounded-none pt-[env(safe-area-inset-top)] sm:h-auto sm:pt-0 sm:max-w-[440px] sm:max-h-[82dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
+        className="w-full h-[100dvh] rounded-none sm:h-auto sm:max-w-[440px] sm:max-h-[82dvh] sm:rounded-3xl bg-[#F6F5F1] border-0 sm:border sm:border-[#15171A]/12 sm:shadow-2xl flex flex-col overflow-hidden animate-page-in"
       >
-        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#15171A]/10">
+        <div className="shrink-0 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:pt-4 bg-gradient-to-br from-[#C81E28] via-[#B41922] to-[#8F121B] text-white">
           <div>
-            <h2 className="font-head font-semibold text-[20px] text-[#15171A]">{t(lang, 'myReports')}</h2>
-            <p className="text-[12.5px] text-[#5F5C55]">Device-local history · Anonymous tracking</p>
+            <h2 className="font-head font-semibold text-[20px] text-white">{t(lang, 'myReports')}</h2>
+            <p className="text-[12.5px] text-white/80">Device-local history · Anonymous tracking</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="press w-8 h-8 rounded-full bg-[#F0EEE8] flex items-center justify-center cursor-pointer"
+            className="press w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-4 space-y-4 overflow-y-auto sheet-scroll">
+        <div className="p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-4 space-y-4 overflow-y-auto sheet-scroll">
           <form onSubmit={handleLookup} className="bg-white rounded-2xl border border-[#15171A]/10 p-3.5 space-y-2.5">
             <label className="block text-[12.5px] font-semibold text-[#15171A]">Lookup by AKL- Reference Code</label>
             <div className="flex gap-2">
