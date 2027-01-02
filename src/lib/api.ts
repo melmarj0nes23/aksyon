@@ -31,7 +31,7 @@ function generateLocalRef(): string {
   return `AKL-${year}-${num}`;
 }
 
-const LGUS_CACHE_KEY = 'aksyon_lgu_psgc_cache_v1';
+const LGUS_CACHE_KEY = 'aksyon_lgu_psgc_cache_v2';
 const LGUS_CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours client cache (persists across tabs, saves D1 reads)
 
 export interface ApproximateGeo {
@@ -84,14 +84,39 @@ export async function fetchLgus(): Promise<Lgu[]> {
   try {
     const res = await fetch('/api/lgus');
     if (res.ok) {
-      const data = (await res.json()) as { lgus?: Lgu[] };
-      if (data.lgus && data.lgus.length > 0) {
+      const data = (await res.json()) as {
+        lgus?: Lgu[];
+        active?: Array<{ id: string; office_name: string | null; response_sla_hours: number | null }>;
+        stats?: Array<{ lgu_id: string; report_count: number; resolved_count: number }>;
+      };
+
+      let merged: Lgu[] | null = null;
+      if (data.active && data.stats) {
+        const activeMap = new Map(data.active.map((a) => [a.id, a]));
+        const statsMap = new Map(data.stats.map((s) => [s.lgu_id, s]));
+        merged = SEED_LGUS.map((l) => {
+          const act = activeMap.get(l.id);
+          const st = statsMap.get(l.id);
+          return {
+            ...l,
+            admin_status: act ? 'active' : 'awaiting_rep',
+            office_name: act?.office_name ?? null,
+            response_sla_hours: act?.response_sla_hours ?? l.response_sla_hours,
+            report_count: st?.report_count ?? 0,
+            resolved_count: st?.resolved_count ?? 0,
+          };
+        });
+      } else if (data.lgus && data.lgus.length > 0) {
+        merged = data.lgus;
+      }
+
+      if (merged && merged.length > 0) {
         try {
-          localStorage.setItem(LGUS_CACHE_KEY, JSON.stringify({ ts: Date.now(), lgus: data.lgus }));
+          localStorage.setItem(LGUS_CACHE_KEY, JSON.stringify({ ts: Date.now(), lgus: merged }));
         } catch {
           // ignore quota issues
         }
-        return data.lgus;
+        return merged;
       }
     }
   } catch {

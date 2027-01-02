@@ -336,20 +336,22 @@ export default {
         );
       }
 
-      // GET /api/lgus — optimized single aggregate + Cloudflare Edge Cache (6h TTL, purged on admin changes)
-      // Avoids running 2 x 1,634 correlated subqueries or re-reading all 1,634 rows on every visitor load!
+      // GET /api/lgus — ultra-low D1 read delta (ONLY active LGUs + report stats)
+      // Client merges this onto the already-bundled 1,634 PSGC list (psgcData.json).
+      // Cuts cold-cache D1 reads from ~1,634 rows down to ~a handful!
+      // Still edge-cached for 6h and purged whenever an admin is added/removed.
       if (pathname === '/api/lgus' && request.method === 'GET') {
         const cache = caches.default;
         const cacheKey = new Request(`${url.origin}/api/lgus`, { method: 'GET' });
         const cached = await cache.match(cacheKey);
         if (cached) return cached;
 
-        const [lguRes, statsRes] = await Promise.all([
+        const [activeRes, statsRes] = await Promise.all([
           env.DB.prepare(
-            `SELECT id, psgc_code, name, kind, province, region, center_lat, center_lng, zoom, admin_status, office_name, response_sla_hours
+            `SELECT id, office_name, response_sla_hours
              FROM lgus
-             ORDER BY name ASC`
-          ).all<Record<string, unknown>>(),
+             WHERE admin_status = 'active'`
+          ).all<{ id: string; office_name: string | null; response_sla_hours: number | null }>(),
           env.DB.prepare(
             `SELECT lgu_id,
                     COUNT(*) AS report_count,
@@ -359,18 +361,8 @@ export default {
           ).all<{ lgu_id: string; report_count: number; resolved_count: number }>(),
         ]);
 
-        const statsMap = new Map(statsRes.results.map((s) => [s.lgu_id, s]));
-        const lgus = lguRes.results.map((l) => {
-          const st = statsMap.get(String(l.id));
-          return {
-            ...l,
-            report_count: st?.report_count ?? 0,
-            resolved_count: st?.resolved_count ?? 0,
-          };
-        });
-
         const response = json(
-          { lgus },
+          { active: activeRes.results, stats: statsRes.results },
           200,
           { 'Cache-Control': 'public, max-age=1800, s-maxage=21600, stale-while-revalidate=86400' }
         );
